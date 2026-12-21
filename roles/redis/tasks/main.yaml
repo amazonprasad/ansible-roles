@@ -1,34 +1,31 @@
-- name: Install EPEL and Remi repository
-  ansible.builtin.dnf:
-    name:
-      - epel-release
-    state: present
 
-- name: Install Remi repository
-  ansible.builtin.dnf:
-    name: https://rpms.remirepo.net/enterprise/remi-release-8.rpm
-    state: present
-    disable_gpg_check: yes
-
+---
 - name: Reset Redis module
-  ansible.builtin.command: dnf module reset redis -y
-
-- name: Enable Redis 6.2 module
-  ansible.builtin.command: dnf module enable redis:remi-6.2 -y
+  ansible.builtin.command:
+    cmd: dnf module reset redis -y
 
 - name: Install Redis
   ansible.builtin.dnf:
     name: redis
     state: present
+    disablerepo: remi*
 
-- name: Allow remote connections
-  ansible.builtin.replace:
+- name: Configure Redis bind address
+  ansible.builtin.lineinfile:
     path: /etc/redis/redis.conf
-    regexp: '^bind 127\.0\.0\.1 -::1'
-    replace: 'bind 0.0.0.0'
+    regexp: '^bind '
+    line: 'bind 0.0.0.0'
+  notify: Restart Redis
+
+- name: Disable Redis protected mode
+  ansible.builtin.lineinfile:
+    path: /etc/redis/redis.conf
+    regexp: '^protected-mode'
+    line: 'protected-mode no'
+  notify: Restart Redis
 
 - name: Start and enable Redis
-  ansible.builtin.service:
+  ansible.builtin.systemd:
     name: redis
-    state: restarted
+    state: started
     enabled: yes
