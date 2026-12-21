@@ -10,16 +10,35 @@
     state: present
     disablerepo: remi*
 
+- name: Check Redis configuration path
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /etc/redis.conf
+    - /etc/redis/redis.conf
+  register: redis_config_files
+
+- name: Set Redis configuration path
+  ansible.builtin.set_fact:
+    redis_config_path: "{{ item.stat.path }}"
+  loop: "{{ redis_config_files.results }}"
+  when: item.stat.exists
+
+- name: Fail if Redis configuration is missing
+  ansible.builtin.fail:
+    msg: "Redis configuration file not found"
+  when: redis_config_path is not defined
+
 - name: Configure Redis bind address
   ansible.builtin.lineinfile:
-    path: /etc/redis/redis.conf
-    regexp: '^bind '
+    path: "{{ redis_config_path }}"
+    regexp: '^#?\s*bind\s+'
     line: 'bind 0.0.0.0'
   notify: Restart Redis
 
 - name: Disable Redis protected mode
   ansible.builtin.lineinfile:
-    path: /etc/redis/redis.conf
+    path: "{{ redis_config_path }}"
     regexp: '^protected-mode'
     line: 'protected-mode no'
   notify: Restart Redis
