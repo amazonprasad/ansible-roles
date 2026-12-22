@@ -1,24 +1,42 @@
-  
+
 - name: configure yum erlang repos
-  ansible.builtin.shell: curl -s https://packagecloud.io/install/repositories/rabbitmq/erlang/script.rpm.sh | bash
+  ansible.builtin.shell: >
+    curl -s https://packagecloud.io/install/repositories/rabbitmq/erlang/script.rpm.sh | bash
+  args:
+    creates: /etc/yum.repos.d/rabbitmq_erlang.repo
 
 - name: configure yum rabbitmq repos
-  ansible.builtin.shell: curl -s https://packagecloud.io/install/repositories/rabbitmq/rabbitmq-server/script.rpm.sh | bash
+  ansible.builtin.shell: >
+    curl -s https://packagecloud.io/install/repositories/rabbitmq/rabbitmq-server/script.rpm.sh | bash
+  args:
+    creates: /etc/yum.repos.d/rabbitmq_rabbitmq-server.repo
+
+- name: Import RabbitMQ GPG signing key
+  ansible.builtin.rpm_key:
+    state: present
+    key: https://github.com/rabbitmq/signing-keys/releases/download/3.0/rabbitmq-release-signing-key.asc
 
 - name: install rabbitmq server
   ansible.builtin.dnf:
     name: rabbitmq-server
     state: present
+    update_cache: yes
 
 - name: start and enable rabbitmq
   ansible.builtin.service:
     name: rabbitmq-server
-    state: restarted
+    state: started
     enabled: yes
 
 - name: create rabbitmq user
-  ansible.builtin.command: "rabbitmqctl add_user {{rq_user}} {{rq_password}}"
-  ignore_errors: true
+  ansible.builtin.command:
+    cmd: rabbitmqctl add_user {{ rq_user }} {{ rq_password }}
+  register: rabbitmq_user_result
+  changed_when: rabbitmq_user_result.rc == 0
+  failed_when: >
+    rabbitmq_user_result.rc != 0 and
+    'already exists' not in rabbitmq_user_result.stderr
 
 - name: set permissions
-  ansible.builtin.command: rabbitmqctl set_permissions -p / roboshop ".*" ".*" ".*"
+  ansible.builtin.command:
+    cmd: rabbitmqctl set_permissions -p / {{ rq_user }} ".*" ".*" ".*"
