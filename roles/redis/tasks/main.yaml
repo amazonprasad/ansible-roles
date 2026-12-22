@@ -31,10 +31,10 @@
   ansible.builtin.lineinfile:
     path: "{{ redis_config_file }}"
     regexp: '^bind '
-    line: 'bind 127.0.0.1'
+    line: 'bind 127.0.0.1 {{ ansible_default_ipv4.address }}'
   register: redis_bind_config
 
-- name: Disable Redis protected mode
+- name: Enable Redis protected mode
   ansible.builtin.lineinfile:
     path: "{{ redis_config_file }}"
     regexp: '^protected-mode '
