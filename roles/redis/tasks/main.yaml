@@ -1,14 +1,12 @@
 
----
 - name: Reset Redis module
-  ansible.builtin.command:
-    cmd: dnf module reset redis -y
+  ansible.builtin.command: dnf module reset redis -y
+  changed_when: true
 
 - name: Install Redis
   ansible.builtin.dnf:
     name: redis
     state: present
-    disablerepo: remi*
 
 - name: Check Redis configuration path
   ansible.builtin.stat:
@@ -16,35 +14,35 @@
   loop:
     - /etc/redis.conf
     - /etc/redis/redis.conf
-  register: redis_config_files
+  register: redis_config_check
 
 - name: Set Redis configuration path
   ansible.builtin.set_fact:
-    redis_config_path: "{{ item.stat.path }}"
-  loop: "{{ redis_config_files.results }}"
+    redis_config_file: "{{ item.stat.path }}"
+  loop: "{{ redis_config_check.results }}"
   when: item.stat.exists
 
 - name: Fail if Redis configuration is missing
   ansible.builtin.fail:
     msg: "Redis configuration file not found"
-  when: redis_config_path is not defined
+  when: redis_config_file is not defined
 
 - name: Configure Redis bind address
   ansible.builtin.lineinfile:
-    path: "{{ redis_config_path }}"
-    regexp: '^#?\s*bind\s+'
+    path: "{{ redis_config_file }}"
+    regexp: '^bind '
     line: 'bind 0.0.0.0'
   notify: Restart Redis
 
 - name: Disable Redis protected mode
   ansible.builtin.lineinfile:
-    path: "{{ redis_config_path }}"
-    regexp: '^protected-mode'
+    path: "{{ redis_config_file }}"
+    regexp: '^protected-mode '
     line: 'protected-mode no'
   notify: Restart Redis
 
-- name: Start and enable Redis
-  ansible.builtin.systemd:
+- name: Start Redis service
+  ansible.builtin.service:
     name: redis
     state: started
     enabled: yes
