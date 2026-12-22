@@ -1,7 +1,7 @@
 
 - name: Reset Redis module
   ansible.builtin.command: dnf module reset redis -y
-  changed_when: true
+  changed_when: false
 
 - name: Install Redis
   ansible.builtin.dnf:
@@ -31,17 +31,25 @@
   ansible.builtin.lineinfile:
     path: "{{ redis_config_file }}"
     regexp: '^bind '
-    line: 'bind 0.0.0.0'
-  notify: Restart Redis
+    line: 'bind 127.0.0.1'
+  register: redis_bind_config
 
 - name: Disable Redis protected mode
   ansible.builtin.lineinfile:
     path: "{{ redis_config_file }}"
     regexp: '^protected-mode '
-    line: 'protected-mode no'
-  notify: Restart Redis
+    line: 'protected-mode yes'
+  register: redis_protected_config
 
-- name: Start Redis service
+- name: Restart Redis if configuration changed
+  ansible.builtin.service:
+    name: redis
+    state: restarted
+  when: >
+    redis_bind_config.changed or
+    redis_protected_config.changed
+
+- name: Enable and start Redis
   ansible.builtin.service:
     name: redis
     state: started
